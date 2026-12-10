@@ -5,7 +5,7 @@ import {
   hashState, rankings, scoreBreakdown, isTerminal, terminalReason,
   TICK_RATE, radiusForMass,
 } from '../src/rules.js';
-import { journeyStage, challenges, practiceStage, tutorials, dailyStage, validateAll, journeyAll } from '../src/content.js';
+import { journeyStage, challenges, practiceStage, tutorials, dailyStage, validateAll, validateContent, journeyAll, quickRound } from '../src/content.js';
 import { hashString } from '../src/rng.js';
 
 let passed = 0, failed = 0;
@@ -187,6 +187,45 @@ section('void eats void & respawn');
   ok(ai.protectTicks > 0, 'respawn protection active');
 }
 
+section('last hollow standing');
+{
+  const mk = (lastStanding) => {
+    const s = createMatch(baseConfig({ countdownSec: 0, emberCount: 0, lastStanding }));
+    step(s);
+    const me = s.voids[0], ai = s.voids[1];
+    me.mass = 200; me.r = radiusForMass(200);
+    ai.mass = 30; ai.r = radiusForMass(30);
+    ai.protectTicks = 0; me.protectTicks = 0;
+    ai.ai = false; ai.x = me.x; ai.y = me.y;
+    return s;
+  };
+  const s = mk(true);
+  const ev = step(s);
+  ok(ev.some(e => e.t === 'eliminated' && e.id === 1), 'eliminated event emitted');
+  ok(isTerminal(s) && terminalReason(s) === 'last_standing', 'round ends when one hollow remains');
+  ok(s.voids[1].eliminated && !s.voids[1].alive, 'swallowed rival stays out');
+  ok(rankings(s)[0].id === 0 && rankings(s)[0].massCollected > 0, 'result is mass collected');
+  ok(queryActions(s, 1).moveReason !== 'respawning', 'eliminated is not respawning');
+
+  // default mode is unchanged: victim respawns, round continues
+  const d = mk(false);
+  step(d);
+  ok(!isTerminal(d) && !d.voids[1].eliminated, 'default mode keeps respawn');
+
+  // three hollows: round continues until only one is left
+  const t = createMatch(baseConfig({ countdownSec: 0, emberCount: 0, lastStanding: true,
+    rivals: [{ name: 'A', skill: 0.5 }, { name: 'B', skill: 0.5 }] }));
+  step(t);
+  const [m, a, b] = t.voids;
+  m.mass = 200; m.r = radiusForMass(200); m.protectTicks = 0;
+  for (const o of [a, b]) { o.ai = false; o.mass = 30; o.r = radiusForMass(30); o.protectTicks = 0; }
+  a.x = m.x; a.y = m.y; b.x = m.x + 60; b.y = m.y + 60;
+  step(t);
+  ok(!isTerminal(t) && a.eliminated, 'round continues with two hollows left');
+  for (let i = 0; i < t.config.respawnTicks + 5; i++) step(t);
+  ok(!a.alive, 'eliminated hollow never respawns');
+}
+
 section('terminal state & rankings');
 {
   const { state } = runMatch(baseConfig({ durationSec: 5 }), {});
@@ -262,6 +301,36 @@ section('content validators');
   ok(tutorials().length === 5, 'five tutorial lessons');
   const d1 = dailyStage('2026-08-18'), d2 = dailyStage('2026-08-18'), d3 = dailyStage('2026-08-19');
   ok(d1.seed === d2.seed && d1.seed !== d3.seed, 'daily seed stable per UTC day');
+}
+
+section('quick round opens on a snack');
+{
+  const stage = quickRound();
+  const v = validateContent(stage);
+  ok(v.ok, `quick round valid (${v.errors.join('; ')})`);
+  const fed = createMatch(stage);
+  const plain = createMatch({ ...stage, openingSnack: false });
+  const me = fed.voids[0];
+  const snacks = fed.props.filter(p => p.snack);
+  ok(snacks.length >= 40, `carpet around the player (${snacks.length})`);
+  ok(snacks.every(p => { const d = Math.hypot(p.x - me.x, p.y - me.y); return d >= 4.5 && d <= 14.2; }), 'carpet sits just outside the body');
+  ok(!plain.props.some(p => p.snack) && !plain.config.openingSnack, 'openingSnack off leaves other boards alone');
+  ok(fed.voids[1].mass < fed.voids[0].mass, 'the quick rival starts lighter');
+  const rival = fed.voids[1];
+  const crumb = snacks[0];
+  const parked = crumb.id;
+  rival.x = crumb.x; rival.y = crumb.y;
+  step(fed); // countdown spends one step, then the match is active
+  step(fed);
+  ok(fed.props.some(p => p.id === parked) && rival.propMass === 0, 'a rival standing on a snack crumb cannot eat it yet');
+  const played = createMatch(stage);
+  applyCommand(played, { id: 'drift', voidId: 0, type: 'move', dir: [100, 0] });
+  step(played);
+  for (let i = 0; i < 45; i++) step(played);
+  ok(played.voids[0].propMass >= 6, `a straight drift eats the carpet (${played.voids[0].propMass})`);
+  const pitch = challenges().find(c => c.id === 'challenge-pellet-pitch');
+  ok(pitch.openingSnack && pitch.goals[0].target === 100, 'pellet pitch opens on the same carpet');
+  ok(createMatch(pitch).props.some(p => p.snack), 'pellet pitch carpet is on the board');
 }
 
 section('golden sessions: journey stages complete with real AI');

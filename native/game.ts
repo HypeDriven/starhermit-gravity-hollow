@@ -22,24 +22,27 @@ export interface Stage {
   durationSec: number; rivals: Rival[]; emberCount?: number; propTarget?: number; propWeights?: Record<string, number>; goals: GoalDef[];
   boost: string; boostLimit?: number; moveLimit?: number; description?: string; index?: number; mastery?: boolean; dateKey?: string;
   excluded?: boolean; unrated?: boolean; undoAllowed?: boolean; steps?: Step[]; countdownSec?: number;
+  lastStanding?: boolean; spit?: boolean; shrinkRim?: boolean; fleeCrumbs?: boolean; trail?: boolean;
+  openingSnack?: boolean;
+  plaza?: { start: { x: number; y: number }; props: Omit<Prop, "id" | "m">[] }; blockingProps?: boolean;
 }
-export interface Prop { id: number; x: number; y: number; m: number; k: string }
+export interface Prop { id: number; x: number; y: number; m: number; k: string; vx?: number; vy?: number; flee?: number; pellet?: number }
 export interface Void {
   id: number; name: string; ai: boolean; x: number; y: number; vx: number; vy: number; mass: number; startMass: number; r: number;
   alive: boolean; respawnTicks: number; protectTicks: number; input: { dx: number; dy: number; boost: boolean };
   moveTicksUsed: number; boostsUsed: number; propMass: number; gemMass: number; rivalMass: number; gemsEaten: number; rivalsEaten: number;
-  deaths: number; invalid: number;
+  deaths: number; invalid: number; eliminated?: boolean;
 }
 export interface State {
-  tick: number; phase: string; countdownTicks: number; terminalReason: string | null; arena: { half: number; obstacles: Obstacle[] };
-  config: { durationTicks: number; moveLimit: number; boost: string; boostLimit: number };
+  tick: number; phase: string; countdownTicks: number; terminalReason: string | null; arena: { half: number; obstacles: Obstacle[]; rim?: number | null };
+  config: { durationTicks: number; moveLimit: number; boost: string; boostLimit: number; spit?: boolean; shrinkRim?: boolean; lastStanding?: boolean };
   props: Prop[]; voids: Void[]; goals: Goal[]; stats: { spawned: number; eaten: number };
 }
 export interface RulesEvent { t: string; id?: number; victim?: number; m?: number; ids?: number[]; goal?: string; reason?: string; gain?: number }
 export interface Query {
   phase: string; canMove: boolean; moveReason: string | null; canBoost: boolean; boostReason: string | null;
   edible: { kind: string; id: number; mass: number; d: number }[]; hazards: { kind: string; id: number; why: string }[];
-  moveTicksLeft: number | null; boostsLeft: number | null;
+  moveTicksLeft: number | null; boostsLeft: number | null; canSpit?: boolean; spitReason?: string | null;
 }
 export interface Breakdown {
   props: number; gems: number; rivals: number; gemCount: number; rivalCount: number; survivalBonus: number; invalidPenalty: number;
@@ -63,6 +66,7 @@ export interface Session {
   stage: Stage; state: State; paused: boolean; undoUsed?: boolean; undoAllowed: boolean;
   tickOnce(): void;
   submitMove(dx: number, dy: number, boost: boolean): { ok: boolean; reason?: string; deduped?: boolean };
+  submitEject(kind: "spit" | "burst"): { ok: boolean; reason?: string; deduped?: boolean };
   canUndo(): boolean; undo(): { ok: boolean; reason?: string };
   pause(reason?: string): void; resume(): void; query(): Query; finish(): Results; awaySummary(): string; destroy(): void;
 }
@@ -77,6 +81,7 @@ interface ContentApi {
   journeyAll(): Stage[];
   challenges(): Stage[];
   practiceStage(d: string): Stage;
+  quickRound(): Stage;
   tutorials(): Stage[];
   dailyStage(key: string, excluded?: boolean): Stage;
 }
@@ -88,6 +93,7 @@ interface SessionApi {
   parseSaveDoc(raw: unknown, defaults: SaveDoc): SaveDoc | null;
   envelopeJson(data: unknown): string;
   recordResult(save: SaveDoc, session: Session, results: Results): unknown;
+  roundWon(results: Results): boolean;
   verifyReplay(replay: Replay, stage: Stage): { ok: boolean; why: string | null };
 }
 

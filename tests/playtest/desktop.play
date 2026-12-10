@@ -1,0 +1,37 @@
+# viewport 1440x900@1
+# Competitive desktop player: Challenges, Pellet Pitch, hunt and spit.
+until 300 Gravity Hollow
+frames 80
+save 01-title
+click =Choose a mode
+until 90 Choose a mode
+frames 12
+save 02-modes
+click Challenges
+until 90 Challenges
+frames 12
+save 03-challenges
+click Pellet Pitch
+until 90 Objectives
+frames 12
+save 04-setup
+click =Start
+until 400 =GO
+frames 30
+save 05-go
+hold KeyA
+frames 42
+save 06-run
+release KeyA
+hold KeyS
+frames 36
+save 07-eat
+release KeyS
+hold KeyA
+frames 4
+release KeyA
+key KeyQ 1
+frames 8
+save 08-burst
+frames 24
+save 09-hunt

@@ -1,0 +1,30 @@
+# viewport 1280x720@1
+# Casual two-minute player: Play starts the round, then a short eat and leave.
+until 300 Gravity Hollow
+frames 60
+save 01-title
+click =Play
+until 180 Quick Match
+frames 20
+save 02-go
+hold KeyD
+frames 40
+save 03-bite
+release KeyD
+hold KeyW
+frames 45
+save 04-grow
+release KeyW
+hold KeyA
+frames 40
+release KeyA
+frames 12
+save 05-settle
+key Escape 1
+until 80 Resume
+frames 10
+save 06-pause
+click =Leave match
+until 90 Gravity Hollow
+frames 12
+save 07-home

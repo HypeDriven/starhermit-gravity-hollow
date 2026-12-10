@@ -1,0 +1,27 @@
+# Challenges › Pellet Pitch: spit a pellet and a burst with the keys while steering; the match keeps running.
+until 300 Gravity Hollow
+frames 150
+click =Choose a mode
+until 60 Choose a mode
+frames 10
+click Challenges
+until 60 Challenges
+frames 10
+click Pellet Pitch
+until 60 Objectives
+frames 10
+click =Start
+until 450 =GO
+frames 20
+hold KeyD
+frames 40
+key KeyE 1
+frames 20
+key KeyQ 1
+frames 30
+save pellets-flying
+release KeyD
+hold KeyS
+frames 120
+release KeyS
+save pellets-after

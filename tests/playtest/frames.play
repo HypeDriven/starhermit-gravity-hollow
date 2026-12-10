@@ -1,0 +1,30 @@
+# Visual playtest frames (native render check): Pellet Pitch, spit + burst, then Closing Rim.
+until 300 Gravity Hollow
+frames 120
+save a-title
+click =Choose a mode
+until 60 Choose a mode
+frames 10
+click Challenges
+until 60 Challenges
+frames 10
+save b-challenges
+click Pellet Pitch
+until 60 Objectives
+frames 10
+click =Start
+until 450 =GO
+frames 40
+hold KeyD
+frames 60
+key KeyE 1
+frames 10
+key KeyQ 1
+frames 20
+save c-pellets
+frames 60
+release KeyD
+hold KeyS
+frames 90
+release KeyS
+save d-after

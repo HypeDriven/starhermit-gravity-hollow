@@ -32,7 +32,7 @@ save daily
 click =Back
 until 60 Gravity Hollow
 frames 10
-click =Play
+click =Choose a mode
 until 60 Choose a mode
 frames 10
 click Practice

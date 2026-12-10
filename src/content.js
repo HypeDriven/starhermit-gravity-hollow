@@ -176,6 +176,7 @@ export function challenges() {
   };
   return [
     mk('sprint', 'Sprint Hollow', 'Only 45 seconds. Make every route count.', { durationSec: 45, goals: [{ type: 'score', target: 90 }], par: { mass: 130, gems: 2, timeSec: 45 } }),
+    plazaCleanup(mk),
     mk('fasting', 'No Boost Bout', 'Boost is disabled. Win on lines, not bursts.', { boost: 'off', goals: [{ type: 'score', target: 140 }] }),
     mk('ration', 'Three Bursts', 'You may boost exactly three times.', { boost: 'limited', boostLimit: 3, goals: [{ type: 'score', target: 150 }] }),
     mk('measured', 'Measured Steps', 'A strict move limit: 25 seconds of movement.', { moveLimit: 25 * 30, durationSec: 300, goals: [{ type: 'score', target: 120 }], par: { mass: 160, gems: 2, timeSec: 300 } }),
@@ -183,7 +184,52 @@ export function challenges() {
     mk('gauntlet', 'Ember Gauntlet', 'The plaza is littered with embers.', { emberCount: 18, propWeights: { crumb: 42, chunk: 30, boulder: 16, gem: 6, ember: 10 }, goals: [{ type: 'score', target: 130 }, { type: 'survive', target: 1 }] }),
     mk('leviathan', 'Leviathan Tank', 'Rivals start huge. Grow fast or be lunch.', { rivals: [{ name: 'Hollis', skill: 0.6, massScale: 3 }, { name: 'Nettle', skill: 0.55, massScale: 2.2 }], goals: [{ type: 'score', target: 120 }, { type: 'survive', target: 1 }] }),
     mk('cramped', 'Cramped Court', 'A tiny arena. Nowhere to hide.', { arenaHalf: 26, obstacles: obstacleSet(26, 0.35, mulberry32(seedFromString('gh:challenge:cramped:o'))), rivals: [{ name: 'Sorrel', skill: 0.6, massScale: 1 }], goals: [{ type: 'score', target: 110 }] }),
+    mk('last-standing', 'Last Hollow Standing', 'A swallowed hollow is out for good. Be the one left.', { arenaHalf: 32, obstacles: obstacleSet(32, 0.4, mulberry32(seedFromString('gh:challenge:last:o'))), lastStanding: true, durationSec: 150, rivals: [{ name: 'Cobb', skill: 0.6, massScale: 1 }, { name: 'Tansy', skill: 0.55, massScale: 1 }, { name: 'Bram', skill: 0.5, massScale: 1 }], goals: [{ type: 'rivals', target: 3 }] }),
+    mk('pellet-pitch', 'Pellet Pitch', 'Spit a pellet where you are heading. Anyone can eat it, even you.', { spit: true, goals: [{ type: 'score', target: 100 }], openingSnack: true }),
+    mk('burst-bait', 'Burst Bait', 'Props are scarce. Burst pellets to lure a big rival, then swallow the rest.', { spit: true, propTarget: 50, rivals: [{ name: 'Hollis', skill: 0.5, massScale: 1.6 }, { name: 'Pip', skill: 0.5, massScale: 1 }], goals: [{ type: 'score', target: 100 }] }),
+    mk('closing-rim', 'Closing Rim', 'The safe pavement shrinks. Outside it you shed mass until you are gone.', { shrinkRim: true, durationSec: 90, goals: [{ type: 'score', target: 110 }, { type: 'survive', target: 1 }] }),
+    mk('runaway-crumbs', 'Runaway Crumbs', 'Some crumbs run from you. A boost pins them in place.', { fleeCrumbs: true, propWeights: { crumb: 60, chunk: 22, boulder: 10, gem: 4, ember: 4 }, goals: [{ type: 'score', target: 140 }] }),
+    mk('wake-race', 'Wake Race', 'A swallowed hollow spills its mass as chunks along its path. Race for them.', { trail: true, rivals: [{ name: 'Sorrel', skill: 0.65, massScale: 1.2 }, { name: 'Wren', skill: 0.6, massScale: 1 }, { name: 'Pip', skill: 0.55, massScale: 1 }], goals: [{ type: 'score', target: 160 }] }),
   ];
+}
+
+function plazaCleanup(makeChallenge) {
+  const plaza = {
+    start: { x: 0, y: 0 },
+    props: [
+      { x: 1.8, y: 3.6, k: 'chunk' },
+      { x: 1.8, y: 6.0, k: 'chunk' },
+      { x: 5, y: 0, k: 'boulder' },
+      { x: 8, y: 0, k: 'chunk' },
+      { x: 10, y: 0, k: 'chunk' },
+      { x: 14, y: 0, k: 'gem' },
+    ],
+  };
+  return makeChallenge('plaza-cleanup', 'Plaza Cleanup', 'Wide props block your path. Eat smaller props first and clear the plaza.', {
+    plaza, blockingProps: true, obstacles: [], arenaHalf: 20, rivals: [], startMass: 10,
+    boost: 'off', unrated: true, durationSec: 60, goals: [{ type: 'clear', target: plaza.props.length }],
+  });
+}
+
+// -------------------------------------------------------------- quick round
+// What Play starts: one short unrated match, a gentler rival, and a crumb
+// carpet on open pavement so the first drift is a bite. Pellet Pitch sets
+// the same openingSnack flag. Older stages do not.
+
+export function quickRound() {
+  const seed = seedFromString('gh:quick:v1');
+  const half = 36;
+  return {
+    id: 'quick-round', kind: 'practice', version: CONTENT_VERSION, seed,
+    name: 'Quick Match',
+    theme: 'verdant', arenaHalf: half,
+    obstacles: obstacleSet(half, 0.28, mulberry32(seed ^ 3)), durationSec: 90,
+    rivals: [{ name: 'Pip', skill: 0.32, massScale: 0.85 }],
+    emberCount: 2, propTarget: 80,
+    propWeights: { crumb: 55, chunk: 28, boulder: 12, gem: 5, ember: 0 },
+    goals: [{ type: 'score', target: 40 }], boost: 'on',
+    countdownSec: 0, unrated: true, openingSnack: true,
+  };
 }
 
 // -------------------------------------------------------------- practice
@@ -259,6 +305,7 @@ export function validateContent(stage) {
   const startMass = stage.startMass ?? 20;
   // Goal reachability heuristics: props in weights must be able to chain to targets.
   for (const g of stage.goals ?? []) {
+    if (g.type === 'clear' && (!stage.plaza || (stage.rivals ?? []).length || g.target !== stage.plaza.props.length)) errors.push('goal clear: needs a fixed solo plaza');
     if (g.type === 'gems') {
       const gemW = stage.propWeights?.gem ?? 0;
       if (gemW <= 0) errors.push(`goal gems:${g.target} unreachable — no gem weight`);
@@ -283,6 +330,7 @@ export function validateAll() {
   for (const s of journeyAll()) report.push([s.id, validateContent(s)]);
   for (const s of challenges()) report.push([s.id, validateContent(s)]);
   for (const d of ['relaxed', 'standard', 'intense']) report.push([`practice-${d}`, validateContent(practiceStage(d))]);
+  report.push(['quick-round', validateContent(quickRound())]);
   for (const t of tutorials()) report.push([t.id, validateContent(t)]);
   report.push(['daily-sample', validateContent(dailyStage('2026-01-01'))]);
   return report;

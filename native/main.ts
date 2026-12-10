@@ -62,6 +62,8 @@ export const app = {
   trayBoost: false,
   toasts: [] as { text: string; until: number }[],
   caption: null as { text: string; until: number } | null,
+  /** Floating "+n" over a bite. World position, born at frame().time. */
+  bites: [] as { x: number; y: number; text: string; born: number }[],
   goUntil: 0,
 };
 export const settings = platform.settings;
@@ -72,9 +74,9 @@ export function announce(text: string, assertive = false): void {
   if (text) ui.announce(text.slice(0, 500), { politeness: assertive ? "assertive" : "polite" });
 }
 /** Native toast: 3.2 s by default, stacked by the engine. */
-export function toast(text: string, seconds = 3.2): void {
+export function toast(text: string, seconds = 3.2, matchOffset = 64): void {
   const menu = app.screen !== "game" || !!app.overlay;
-  ui.toast!(text, { duration: seconds, position: "top", offset: menu ? 8 : 64, style: "toast", dismissible: false });
+  ui.toast!(text, { duration: seconds, position: "top", offset: menu ? 8 : matchOffset, style: "toast", dismissible: false });
   announce(text);
 }
 export function click(name = "ui_confirm"): void { audio.event(name); }
@@ -83,6 +85,19 @@ function haptic(ms: number): void { try { vibrate(ms); } catch { /* not here */ 
 export function utcDateKey(): string { return new Date(platform.nowMs()).toISOString().slice(0, 10); }
 
 // ------------------------------------------------------------------ navigation
+function bitePop(state: State, mass: number | undefined): void {
+  const me = state.voids[0];
+  if (!me || !mass) return;
+  const t = now();
+  const last = app.bites[app.bites.length - 1];
+  if (last && t - last.born < 0.2) {
+    last.text = `+${Number(last.text.slice(1)) + mass}`;
+    last.x = me.x; last.y = me.y; last.born = t;
+    return;
+  }
+  app.bites.push({ x: me.x, y: me.y, text: `+${mass}`, born: t });
+  if (app.bites.length > 4) app.bites.shift();
+}
 export function show(screen: Screen, focus: string | null = null): void {
   app.screen = screen;
   app.openedFrame = frame().frame;
@@ -177,6 +192,7 @@ export function beginMatch(): void {
   lastCount = null;
   clockWarned = false;
   frameEvents = [];
+  app.bites = [];
   drag = null;
   app.session = new Sess.Session(stage, {
     playerName: save().profile.name,
@@ -239,8 +255,8 @@ function onEvents(events: RulesEvent[], state: State): void {
         audio.event("go");
         announce(T("Go!"), true);
         break;
-      case "eat": if (e.id === 0) { audio.event("eat", { mass: e.m }); haptic(8); } break;
-      case "eat_gem": if (e.id === 0) { audio.event("eat_gem"); haptic(15); announce(T("Gem consumed")); } break;
+      case "eat": if (e.id === 0) { audio.event("eat", { mass: e.m }); haptic(8); bitePop(state, e.m); } break;
+      case "eat_gem": if (e.id === 0) { audio.event("eat_gem"); haptic(15); announce(T("Gem consumed")); bitePop(state, e.m); } break;
       case "eat_void":
         audio.event(e.victim === 0 ? "swallowed" : "eat_void");
         haptic(40);
@@ -248,7 +264,11 @@ function onEvents(events: RulesEvent[], state: State): void {
           : T("{eater} swallowed {name}", { eater: pname(state.voids[e.id!]!.name), name: pname(state.voids[e.victim!]!.name) }), e.id !== 0 && e.victim === 0);
         break;
       case "burn": if (e.id === 0) { audio.event("burn"); haptic(25); announce(T("Burned by an ember")); } break;
+      case "prop_blocked": if (e.id === 0) toast(T("Too large to swallow. Find smaller props."), 3.2, 162); break;
       case "boost": if (e.id === 0) audio.event("boost"); break;
+      case "spit": case "burst": if (e.id === 0) audio.event(e.t); break;
+      case "rim_burn": if (e.id === 0) { audio.event("rim_burn"); announce(T("The rim is burning you. Get back inside!")); } break;
+      case "rim_gone": if (e.id === 0) { audio.event("swallowed"); announce(T("The rim took you."), true); } break;
       case "respawn": if (e.id === 0) { audio.event("respawn"); announce(T("You respawned")); } break;
       case "goal": audio.event("goal"); toast(T("Objective complete!")); break;
       case "move_limit": if (e.ids?.includes(0)) { audio.event("move_limit"); toast(T("Out of movement!")); } break;
@@ -289,8 +309,7 @@ function finishMatch(): void {
   const s = app.session!;
   const results = s.finish();
   audio.stopMusic();
-  const me = results.rankings.find((r) => r.id === 0);
-  audio.event(me?.place === 1 ? "round_end" : "defeat");
+  audio.event(Sess.roundWon(results) ? "round_end" : "defeat");
   const doc = save();
   const before = new Set(Object.keys(doc.achievements));
   Sess.recordResult(doc, s, results);
@@ -319,12 +338,17 @@ function finishMatch(): void {
     void verify(results.replay, s.stage).then((r) => {
       if (app.session !== s) return;
       app.replayCheck = { ok: r.ok, why: r.why, hash };
-      if ((kind === "daily" || kind === "challenge") && r.ok) postToLeaderboard(Math.max(0, results.breakdown.total));
+      if ((kind === "daily" || kind === "challenge") && !s.stage.unrated && r.ok) postToLeaderboard(Math.max(0, results.breakdown.total));
     });
   }
   announce(T("{headline}. Total score {total}.", { headline: resultsHeadline(results), total: results.breakdown.total }), true);
 }
 export function resultsHeadline(r: Results): string {
+  if (r.terminalReason === "last_standing") {
+    const alive = r.rankings[0];
+    return alive?.id === 0 ? T("Last hollow standing!") : T("{name} is the last hollow standing", { name: pname(alive?.name ?? "") });
+  }
+  if (r.stage.plaza) return Sess.roundWon(r) ? T("Plaza cleared!") : T("Some props remain");
   const me = r.rankings.find((x) => x.id === 0);
   const won = me?.place === 1;
   const PLACES = [N("1st place"), N("2nd place"), N("3rd place")];
@@ -380,6 +404,13 @@ export function doUndo(): void {
   if (!s || app.overlay) return;
   const r = s.undo();
   if (!r.ok) { audio.event("invalid"); toast(r.reason === "undo_empty" ? T("Nothing to undo") : T("Undo is not available in this mode")); }
+}
+/** Spit one pellet or a burst where the hollow is heading (stages with the eject modes only). */
+export function eject(kind: "spit" | "burst"): void {
+  const s = app.session;
+  if (!s || !s.stage.spit || s.paused || app.overlay || Rules.isTerminal(s.state)) return;
+  const v = s.submitEject(kind);
+  if (!v.ok && v.reason === "too_light") toast(T("Too light to spit."), 2.2, 162);
 }
 export function doHint(): void {
   const s = app.session;
@@ -493,7 +524,7 @@ class TutorialRun {
         const m = this.markers[i]!;
         if (Math.hypot(me.x - m.x, me.y - m.y) < 2.6) {
           this.markers.splice(i, 1);
-          audio.event("eat_gem");
+          audio.event("hint");
           this.count++;
         }
       }
@@ -573,6 +604,7 @@ onAction((e) => {
   switch (e.action) {
     case "undo": doUndo(); break;
     case "hint": doHint(); break;
+    case "spit": case "burst": eject(e.action); break;
     case "camera": resetCamera(); break;
   }
 });
@@ -662,6 +694,7 @@ onUpdate((dt) => {
   applyContrast(ui.preferences().highContrast);
   const t = now();
   app.toasts = app.toasts.filter((x) => x.until >= t);
+  app.bites = app.bites.filter((b) => t - b.born < 2.2);
   if (app.caption && app.caption.until < t) app.caption = null;
 });
 onRender(__l10nRender(() => {

@@ -3,7 +3,7 @@ until 300 Gravity Hollow
 frames 150
 save title
 frames 5
-click =Play
+click =Choose a mode
 until 60 Choose a mode
 frames 10
 save modes

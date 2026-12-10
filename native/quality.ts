@@ -7,12 +7,11 @@
 // with the drifting motes and the spark pool scaled within the tier by the
 // level's particle budget against the tier's anchor level (quantum,
 // molecular, terrestrial, galactic), at most twice the tier's. The runtime
-// owns the rest of what the old Graphics panel did: Auto and the level
-// choice, render scale and the pixel-ratio cap, adaptive resolution, the
-// frame-rate limit and readout. The per-category overrides of the old panel
-// are not offered (the runtime's Options choose a level).
+// owns Auto and Custom, including adaptive rendering, per-effect limits,
+// frame pacing and the level's effect budget. The renderer asks for effects
+// at the level's budget and the runtime applies the player's Custom caps.
 import { levelSettings, type GraphicsLevel, type LevelSettings, type QualityTier } from "starhermit:engine";
-import type { AntialiasMode } from "starhermit:scene";
+import { renderer, type AntialiasMode } from "starhermit:scene";
 
 export interface Budget {
   /** Ground, obstacles and props: Lambert (Low) or standard; clear-coated physical where "physical". */
@@ -68,7 +67,10 @@ export function lookFor(s: LevelSettings = levelSettings()): Look {
   const b = { ...BUDGETS[preset] };
   // Motes and sparks grow with the level's particle budget above the tier's anchor, at most 2×.
   const k = Math.min(2, s.particles / levelSettings(ANCHOR[preset]).particles);
-  b.ground = Math.min(b.ground, s.maxTextureSize);
+  // File images fit themselves (host API 1.62). This pavement is a CanvasTexture,
+  // which the fitter leaves whole, so hold it to the level and to the device.
+  const deviceSide = renderer.capabilities?.maxTextureSize;
+  b.ground = Math.min(b.ground, s.maxTextureSize, deviceSide && deviceSide > 0 ? deviceSide : 4096);
   b.motes = Math.min(MAX_MOTES, Math.round(b.motes * k));
   b.sparks = Math.round(b.sparks * k * 100) / 100;
   return {

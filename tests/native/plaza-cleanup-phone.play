@@ -1,0 +1,33 @@
+# Touch opens the match on a portrait viewport. Keys make steering distances repeatable.
+# viewport 390x844@3
+until 600 Gravity Hollow
+frames 25
+touch =Choose a mode
+until 90 Choose a mode
+frames 8
+touch =Challenges
+until 120 Plaza Cleanup
+frames 10
+touch =Plaza Cleanup
+until 120 Wide props block your path
+frames 10
+touch =Start
+until 450 =GO
+frames 3
+hold KeyD
+until 90 Too large to swallow
+release KeyD
+expect Plaza cleared: 0% (0/6)
+save cleanup-jam
+hold KeyS
+until 100 Plaza cleared: 33% (2/6)
+release KeyS
+save cleanup-growth
+hold KeyW
+frames 15
+release KeyW
+hold KeyD
+until 240 Plaza cleared!
+release KeyD
+save cleanup-results
+until 600 Replay verified

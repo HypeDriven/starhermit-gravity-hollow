@@ -2,7 +2,7 @@
 # markers) is skipped from the banner, and the lesson ends with its results; Next opens lesson 2.
 until 300 Gravity Hollow
 frames 150
-click =Play
+click =Choose a mode
 until 60 Choose a mode
 frames 10
 click Learn

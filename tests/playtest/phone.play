@@ -1,0 +1,18 @@
+# viewport 390x844@1
+# First-time phone player: Play drops into a round; a finger sweeps the snack.
+until 300 Gravity Hollow
+frames 80
+save 01-title
+touch =Play
+until 200 Quick Match
+frames 25
+save 02-go
+swipe 35% 58% 74% 44% 28
+frames 18
+save 03-bite
+swipe 70% 52% 30% 66% 36
+frames 20
+save 04-grow
+swipe 42% 70% 58% 36% 40
+frames 20
+save 05-hunt

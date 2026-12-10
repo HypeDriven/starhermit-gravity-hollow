@@ -37,7 +37,7 @@ import type { Palette } from "./platform.ts";
 
 const THEMES = Content.THEMES;
 type VoidS = State["voids"][number];
-export interface StageLike { theme: string; arenaHalf: number; obstacles: Obstacle[]; propTarget?: number }
+export interface StageLike { theme: string; arenaHalf: number; obstacles: Obstacle[]; propTarget?: number; shrinkRim?: boolean }
 type StateLike = State;
 
 const PI = Math.PI;
@@ -300,6 +300,8 @@ export function voidColor(id: number): number { return id === 0 ? 0xffffff : (PA
 // -- the stage ---------------------------------------------------------------------------
 interface VoidView { group: Group; body: Mesh; ring: Mesh<MeshBasicMaterial>; glow: Mesh; swirl: Mesh | null; blob: Mesh | null; trailAcc: number }
 let propMeshes: Record<string, InstancedMesh> = {};
+/** The closing rim: a glowing edge with a dim danger band outside it (scaled to the rim radius). */
+let rimMesh: Group | null = null;
 const voidViews = new Map<number, VoidView>();
 let markers: { mesh: Mesh; x: number; y: number }[] = [];
 let animated: ((time: number) => void)[] = [];
@@ -325,6 +327,7 @@ function clearStage(): void {
   propMeshes = {};
   voidViews.clear();
   markers = [];
+  rimMesh = null;
   animated = [];
   motes = null;
   particles = null;
@@ -350,11 +353,22 @@ function rebuild(): void {
   buildGround(stage);
   buildObstacles(stage);
   buildPropMeshes(stage);
+  buildRim(stage);
   buildParticles();
   buildAtmosphere(stage);
   applyGlow();
   if (state) syncProps(state);
   envMaps(scene);
+}
+
+function buildRim(st: StageLike): void {
+  if (!st.shrinkRim) return;
+  rimMesh = new Group();
+  const edge = new Mesh(new RingGeometry(0.985, 1, 96), new MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.95, side: DoubleSide }));
+  const band = new Mesh(new RingGeometry(1, 3, 96), new MeshBasicMaterial({ color: 0xc0392b, transparent: true, opacity: 0.28, side: DoubleSide }));
+  for (const m of [edge, band]) { m.rotation.x = -PI / 2; m.position.y = 0.09; rimMesh.add(m); }
+  rimMesh.visible = false;
+  root.add(rimMesh);
 }
 
 function buildGround(st: StageLike): void {
@@ -453,7 +467,7 @@ function buildObstacles(st: StageLike): void {
 }
 
 function buildPropMeshes(st: StageLike): void {
-  const max = (st.propTarget ?? 90) + 40;
+  const max = (st.propTarget ?? 90) + 140;
   const d = detailed();
   const defs: Record<string, { geo: BufferGeometry; rough: number }> = {
     crumb: { geo: new IcosahedronGeometry(0.55, 0), rough: 0.6 },
@@ -862,6 +876,11 @@ export function update(st: StateLike | null, events: RulesEvent[], dtIn: number,
     }
     for (const [id, view] of voidViews) if (!cur.voids[id]) { root.remove(view.group); disposeTree(view.group); voidViews.delete(id); }
     playEvents(events, cur);
+    if (rimMesh) {
+      const r = cur.arena.rim;
+      rimMesh.visible = r != null;
+      if (r != null) rimMesh.scale.set(r, 1, r);
+    }
     for (const m of markers) {
       m.mesh.rotation.z = time * 0.8;
       m.mesh.scale.setScalar(1 + Math.sin(time * 3) * 0.08);

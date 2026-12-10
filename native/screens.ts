@@ -44,7 +44,7 @@ import * as platform from "./platform.ts";
 import { PALETTES } from "./platform.ts";
 import * as render from "./render.ts";
 import {
-  app, back, beginMatch, boostShown, click, copyInvite, doHint, doUndo, goHome, hostedStage, hudRects, learnDone, leaderboardLine, leaveMatch,
+  app, back, beginMatch, boostShown, click, copyInvite, doHint, doUndo, eject, goHome, hostedStage, hudRects, learnDone, leaderboardLine, leaveMatch,
   nextLearnIndex, nextRecommended, openDaily, openPage, openSetup, pauseMatch, progressLine, replayLine, resetCamera, restartMatch,
   resultsHeadline, resumeMatch, save, setName, settings, show, showJourney, showModes, showProfile, signIn, startLearn, trayBoost, utcDateKey,
 } from "./main.ts";
@@ -65,10 +65,11 @@ export function goalText(g: { type: string; target: number }): string {
     case "score": return T("Collect {n} mass", { n: g.target });
     case "rivals": return g.target > 1 ? T("Swallow {n} rivals", { n: g.target }) : T("Swallow {n} rival", { n: g.target });
     case "survive": return T("Finish with zero deaths");
+    case "clear": return T("Clear the plaza");
     default: return g.type;
   }
 }
-const PRACTICE_NAMES: Record<string, string> = { "practice-relaxed": N("Practice — Relaxed"), "practice-standard": N("Practice — Standard"), "practice-intense": N("Practice — Intense") };
+const PRACTICE_NAMES: Record<string, string> = { "practice-relaxed": N("Practice — Relaxed"), "practice-standard": N("Practice — Standard"), "practice-intense": N("Practice — Intense"), "quick-round": N("Quick Match") };
 /** A stage's display name in the current language (content keeps English ids and names). */
 export function stageName(stage: { kind?: string; mastery?: boolean; index?: number; dateKey?: string; id?: string; name?: string; rivals?: unknown[] } | null): string {
   if (!stage) return "";
@@ -201,7 +202,8 @@ function titleScreen(L: Layout): void {
       heading(L.shortLand || w < 360 ? "logo-small" : "logo", "Gravity Hollow", w, "title-h");
       para(T("Grow the hollow. Outscore the plaza."), w, "dim", "tagline", true);
     }, { width: w, align: "center", spacing: 4 });
-    button({ id: "btn-play", text: T("Play"), style: ["btn", "btn-primary", "btn-big"], act: () => showModes("modes") }, w);
+    button({ id: "btn-play", text: T("Play"), style: ["btn", "btn-primary", "btn-big"], act: () => { click(); app.pendingStage = Content.quickRound(); beginMatch(); } }, w);
+    button({ id: "btn-modes", text: T("Choose a mode"), style: ["btn", "btn-ghost"], act: () => showModes("modes") }, w);
     const played = doc.daily[utcDateKey()];
     const nowMs = platform.nowMs();
     const d = new Date(nowMs);
@@ -277,7 +279,8 @@ function modesScreen(w: number): void {
     case "challenges":
       heading("h2", T("Challenges"), w, "modes-h");
       cards = challenges().map((c) => ({
-        id: c.id, name: T(c.name), desc: T(c.description ?? ""), badge: doc.challenges[c.id]?.done ? T("cleared") : T("ranked"),
+        id: c.id, name: T(c.name), desc: T(c.description ?? ""),
+        badge: doc.challenges[c.id]?.done ? T("cleared") : c.unrated ? T("Unranked") : T("ranked"),
         act: () => openSetup(c),
       }));
       break;
@@ -316,7 +319,7 @@ function setupScreen(w: number): void {
     [T("Duration"), fmtTime(stage.durationSec)],
     [T("Rivals"), String((stage.rivals ?? []).length)],
     [T("Boost"), boost],
-    [T("Ranked"), s.unrated ? T("No (practice)") : s.excluded ? T("Excluded from ranking") : T("Yes")],
+    [T("Ranked"), s.unrated ? (s.plaza ? T("Unranked") : T("No (practice)")) : s.excluded ? T("Excluded from ranking") : T("Yes")],
     [T("Undo"), s.undoAllowed ? T("allowed") : T("not allowed")],
   ], w);
   heading("h4", T("Objectives"), w);
@@ -458,6 +461,7 @@ function helpScreen(w: number): void {
     [N("Consume"), T("Roll over anything smaller than you — it highlights when edible."), N("Motes first, then chunks, then boulders as you grow.")],
     [N("Grow"), T("Everything you eat adds mass. Bigger hollow, bigger appetite — but slower."), N("Radius follows the square root of mass.")],
     [N("Boost"), T("Hold {keys} or the ⚡ button. Boosting spends mass.", { keys: keyList("boost") }), N("Disabled in some challenges.")],
+    [N("Spit"), T("In pellet stages, {spit} spits one pellet and {burst} a burst, both paid for in mass.", { spit: keyList("spit"), burst: keyList("burst") }), N("Anyone can eat a pellet, you too.")],
     [N("Embers"), T("Orange embers burn and shrink you. Give them room."), N("They are never edible.")],
     [N("Rivals"), T("Outweigh a rival by a quarter and you can swallow them."), N("Eaten rivals respawn — and remember you.")],
     [N("Scoring"), T("Rank by mass collected. Ties break on objectives, clean play, then speed."), N("Results show every component.")],
@@ -490,8 +494,16 @@ function goalsCard(w: number): void {
   card("hud-goals", () => {
     if (!st.goals.length) para(T("Outscore every rival"), w - 28, "hud-dim");
     st.goals.forEach((g, i) => {
-      const text = `${g.done ? "✓ " : ""}${goalText(g)}${g.type !== "survive" ? ` (${Math.min(g.progress, g.target)}/${g.target})` : ""}`;
+      const text = g.type === "clear"
+        ? T("Plaza cleared: {percent}% ({count}/{total})", { percent: Math.floor(100 * g.progress / g.target), count: g.progress, total: g.target })
+        : `${g.done ? "✓ " : ""}${goalText(g)}${g.type !== "survive" ? ` (${Math.min(g.progress, g.target)}/${g.target})` : ""}`;
       para(text, w - 28, g.done ? "hud-done" : "hud-text", `hud-goal-${i}`);
+      if (g.type !== "survive" && g.target > 0) {
+        const frac = Math.max(0, Math.min(1, g.progress / g.target));
+        const bar = ui.column(`hud-goal-bar-${i}`, () => { /* drawn over its box */ }, { width: w - 28, height: 14 });
+        draw.rect(bar.x, bar.y, bar.width, bar.height, "#3e6b58");
+        if (frac > 0) draw.rect(bar.x, bar.y, Math.max(6, bar.width * frac), bar.height, g.done ? "#7dffb0" : "#ffd24a");
+      }
     });
   }, w);
 }
@@ -541,6 +553,10 @@ function tray(L: Layout): void {
   const items: { id: string; label: string; glyph: string; small: string; boost?: boolean; act?: () => void }[] = [];
   if (s.stage.undoAllowed) items.push({ id: "btn-undo", label: T("Undo"), glyph: "↩", small: T("undo"), act: doUndo });
   items.push({ id: "btn-hint", label: T("Hint"), glyph: "?", small: T("hint"), act: doHint });
+  if (s.stage.spit) {
+    items.push({ id: "btn-spit", label: T("Spit a pellet"), glyph: "•", small: T("spit"), act: () => eject("spit") });
+    items.push({ id: "btn-burst", label: T("Burst of pellets"), glyph: "⁙", small: T("burst"), act: () => eject("burst") });
+  }
   items.push({ id: "btn-boost", label: T("Boost (hold)"), glyph: "⚡", small: T("boost"), boost: true });
   items.push({ id: "btn-camera", label: T("Reset camera"), glyph: "◎", small: T("camera"), act: resetCamera });
   const build = (): void => {
@@ -567,6 +583,22 @@ function tray(L: Layout): void {
   keep(r);
 }
 
+function bitePops(): void {
+  const t = frame().time;
+  let i = 0;
+  for (const b of app.bites) {
+    const age = t - b.born;
+    if (age < 0 || age > 2.2) continue;
+    const p = render.projectToScreen(b.x, b.y, 4.5);
+    if (!p.visible) continue;
+    const size = 36;
+    const y = p.y - 72 - age * 22 - i * 8;
+    const tw = Math.max(52, b.text.length * 22);
+    draw.roundRect(p.x - tw / 2, y - 2, tw, size + 8, 8, "#140e02ee");
+    draw.text(b.text, p.x, y + 2, __l10nDrawOptions({ size, color: "#ffe566", align: "center" }));
+    i++;
+  }
+}
 function gameScreen(L: Layout): void {
   const s = app.session;
   if (!s) { goHome(); return; }
@@ -588,7 +620,7 @@ function gameScreen(L: Layout): void {
       keep(t);
       const top = t.height / L.sc + 16;
       const lw = Math.floor(L.lw * 0.6) - 12, rw = L.lw - lw - 24;
-      const a = ui.place("hud-left", { anchor: "top-start", x: 8, y: top }, () => ui.column("hud-left-col", () => { objectiveCard(lw); goalsCard(lw); }, { spacing: 8, width: lw }));
+      const a = ui.place("hud-left", { anchor: "top-start", x: 8, y: top }, () => ui.column("hud-left-col", () => { objectiveCard(lw); goalsCard(lw); ranksCard(lw); }, { spacing: 8, width: lw }));
       const b = ui.place("hud-right", { anchor: "top-end", x: 8, y: top }, () => ui.column("hud-right-col", () => { scoreCard(rw); pauseButton(rw); }, { spacing: 8, width: rw }));
       keep(a); keep(b);
       hudBottom = Math.max(a.y + a.height, b.y + b.height) / L.sc;
@@ -606,6 +638,7 @@ function gameScreen(L: Layout): void {
     tray(L);
     lessonBanner(L, hudBottom);
     voidLabels(L);
+    bitePops();
   }
   // Countdown numbers, then "GO" for a moment.
   const st = s.state;
@@ -689,8 +722,7 @@ function pauseDialog(L: Layout): void {
 function resultsDialog(L: Layout): void {
   const r = app.results;
   if (!r) return;
-  const me = r.rankings.find((x) => x.id === 0);
-  const won = me?.place === 1 || r.terminalReason === "lesson_complete";
+  const won = Sess.roundWon(r);
   dialogFrame(T("Results"), L, 780, (w) => {
     heading("h2", T("{stage} — Results", { stage: stageName(r.stage) }), w, "results-h");
     para(resultsHeadline(r), w, "headline", "results-headline");
@@ -743,7 +775,7 @@ function captions(L: Layout): void {
 
 export function drawScreens(): void {
   if (app.screen !== "help") { drawScreensImmediate(); return; }
-  const actions = ["up","down","left","right","boost","pause","undo","hint","camera"];
+  const actions = ["up","down","left","right","boost","pause","undo","hint","camera","spit","burst"];
   const version = JSON.stringify([(app as any).settings ?? (app as any).options ?? {}, (platform as any).options ?? {}, actions.map((action) => bindings(action))]);
   ui.retain!("help-screen", version, drawScreensImmediate);
 }

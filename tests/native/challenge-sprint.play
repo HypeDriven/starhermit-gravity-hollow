@@ -2,7 +2,7 @@
 # (standings, score breakdown, the replay check), then Retry starts the countdown again.
 until 300 Gravity Hollow
 frames 150
-click =Play
+click =Choose a mode
 until 60 Choose a mode
 frames 10
 click Challenges

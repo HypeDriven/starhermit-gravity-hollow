@@ -2,16 +2,17 @@
 // gpu-chrome.mjs; GPU_ADAPTER=software for headless SwiftShader), the loader
 // index.html that `npm run package` writes, past ~/games/tools/
 // engine-web-smoke.mjs's start: at a desktop viewport, a phone (DPR 3) and a
-// phone held sideways — Enter on the focused Play opens the mode cards, Enter
-// on the focused Learn starts lesson 1, the hollow is steered (held arrows on
-// the desktop, a finger dragged across the plaza on the phones), the lesson's
-// first step completes, Escape pauses, the pause menu's Leave match (by Tab)
-// returns to the title. Fails on console errors or warnings or the runtime's
-// error screen.
+// phone held sideways. Enter on the focused Play starts a Quick Match. The
+// hollow is steered (held arrows on the desktop, a finger dragged across the
+// plaza on the phones), Escape pauses, and the pause menu's Leave match (by
+// Tab) returns to the title. Fails on console errors or warnings or the
+// runtime's error screen.
 //   node tools/browser-play.mjs [GAME_DIR] [--shots OUT_DIR]
 // Serves GAME_DIR on loopback (never tests/, tools/ or dot-names), the engine
 // itself from wiki.starhermit.com as the loader pins it. playwright-core is
 // resolved from GAME_DIR's node_modules or any sibling game's.
+// Enter on the focused Play starts the Quick Match (no mode card). Arrows or a
+// finger drag steer, Escape pauses, and Tab to Leave match returns home.
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync, readdirSync, statSync, mkdirSync } from 'node:fs';
@@ -54,7 +55,7 @@ const { browser, gpu, close } = await launchChrome(chromium);
 console.log(`# chrome on ${gpu}`);
 let failed = false;
 const leave = [['key', 'Escape'], ['shot', 'paused'], ['key', 'Tab'], ['key', 'Tab'], ['key', 'Tab'], ['key', 'Tab'], ['key', 'Enter'], ['shot', 'left']];
-const start = [['shot', 'title'], ['key', 'Enter'], ['shot', 'modes'], ['key', 'Enter'], ['wait', 3000], ['shot', 'lesson']];
+const start = [['shot', 'title'], ['key', 'Enter'], ['wait', 1200], ['shot', 'match']];
 const desktop = [...start, ['down', 'ArrowRight'], ['wait', 2500], ['up', 'ArrowRight'], ['shot', 'steered'], ['drag', 0.5, 0.6, 0.2, 0.8], ['shot', 'dragged'], ...leave];
 const phone = [...start, ['drag', 0.5, 0.6, 0.9, 0.62], ['shot', 'dragged'], ['drag', 0.5, 0.6, 0.2, 0.8], ['shot', 'dragged-2'], ...leave];
 const views = [

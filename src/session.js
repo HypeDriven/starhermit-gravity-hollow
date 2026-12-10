@@ -173,6 +173,19 @@ export class Session {
     return verdict;
   }
 
+  // One-shot eject: 'spit' (one pellet) or 'burst' (several), aimed where the hollow moves.
+  // Recorded as a six-field command so older replays (five fields) still verify.
+  submitEject(kind) {
+    if (this.paused || Rules.isTerminal(this.state)) return { ok: false, reason: 'not_active' };
+    const cmd = { id: `local-${this.stage.id}-${this.cmdSeq}`, voidId: 0, seq: this.cmdSeq++, type: 'eject', kind };
+    const verdict = Rules.applyCommand(this.state, cmd);
+    if (!verdict.deduped) {
+      this.replay.commands.push([this._tickCounter, cmd.seq, 0, 0, 0, kind === 'burst' ? 2 : 1]);
+      if (verdict.ok && this.undoAllowed) this.pushUndo();
+    }
+    return verdict;
+  }
+
   pushUndo() {
     if (this.undoStack.length > 40) this.undoStack.shift();
     this.undoStack.push(Rules.serialize(this.state));
@@ -224,9 +237,12 @@ export function verifyReplay(replay, stage) {
   const state = Rules.createMatch({ ...stage, playerName: 'Replay' });
   if (Rules.hashState(state) !== replay.initialHash) return { ok: false, why: 'initial_hash' };
   const byStep = new Map();
-  for (const [step, seq, dx, dy, b] of replay.commands) {
+  for (const [step, seq, dx, dy, b, eject] of replay.commands) {
     if (!byStep.has(step)) byStep.set(step, []);
-    byStep.get(step).push({ id: `local-${stage.id}-${seq}`, voidId: 0, seq, type: 'move', dir: [dx, dy], boost: !!b });
+    const id = `local-${stage.id}-${seq}`;
+    byStep.get(step).push(eject
+      ? { id, voidId: 0, seq, type: 'eject', kind: eject === 2 ? 'burst' : 'spit' }
+      : { id, voidId: 0, seq, type: 'move', dir: [dx, dy], boost: !!b });
   }
   let hi = 0, stepCount = 0;
   while (!Rules.isTerminal(state)) {
@@ -244,10 +260,16 @@ export function verifyReplay(replay, stage) {
 
 // ------------------------------------------------------- progression logic
 
+export function roundWon(results) {
+  if (results.terminalReason === 'lesson_complete') return true;
+  if (results.stage.plaza) return results.terminalReason === 'plaza_cleared';
+  return results.rankings.find(r => r.id === 0)?.place === 1;
+}
+
 export function recordResult(save, session, results) {
   const stage = session.stage;
   const me = results.rankings.find(r => r.id === 0);
-  const won = me?.place === 1;
+  const won = roundWon(results);
   const goalsDone = results.goals.filter(g => g.done).length;
   save.sessionsPlayed++;
 

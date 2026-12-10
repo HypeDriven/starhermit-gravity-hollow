@@ -32,6 +32,7 @@ const SAMPLES: Record<string, string> = {
   undo: "undo-rewind", hint: "hint-spark", achievement: "achievement-unlock",
   clock_warning: "clock-warning", move_limit: "move-limit-stop", eat_boulder: "eat-boulder",
   lesson_complete: "lesson-complete", swallowed: "swallowed",
+  spit: "boost-whoosh", burst: "boost-whoosh", rim_burn: "ember-burn",
 };
 const AMBIENCE: Record<string, string> = {
   verdant: "amb-garden", ember: "amb-forge", tide: "amb-shore", dusk: "amb-market", frost: "amb-tundra",

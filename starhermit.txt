@@ -13,12 +13,15 @@ cover=cover.jpg
 launch=index.html
 engine.api=1
 engine.entry=native/main.ts
-engine.version=1.55.0
-engine.minor=55
+engine.version=1.62.0
+engine.minor=62
 engine.pipelines=async
 engine.capabilities=platform,storage,clipboard
 engine.ray_tracing=auto
 engine.textures.compress=bc
+# Memory limits stay unset (host API 1.62): gpu, mesh, image, heap and instances
+# follow the device. File images fit that budget. The plaza's instanced props
+# stay under the standing 262144 instance cap, so it is not raised.
 
 # Keyboard controls (players rebind keys and pads in the runtime's Options).
 # The hollow is also steered by dragging on the plaza (mouse or touch); the
@@ -28,6 +31,8 @@ control.down=KeyS+ArrowDown | Steer down
 control.left=KeyA+ArrowLeft | Steer left
 control.right=KeyD+ArrowRight | Steer right
 control.boost=ShiftLeft+ShiftRight+Space | Boost
+control.spit=KeyE | Spit a pellet
+control.burst=KeyQ | Burst of pellets
 control.pause=Escape+KeyP | Pause / resume
 control.undo=KeyZ | Undo
 control.hint=KeyH | Hint
@@ -43,6 +48,8 @@ engine.gamepad.down=LeftStickDown+DpadDown
 engine.gamepad.left=LeftStickLeft+DpadLeft
 engine.gamepad.right=LeftStickRight+DpadRight
 engine.gamepad.boost=South+RightTrigger
+engine.gamepad.spit=East
+engine.gamepad.burst=LeftTrigger
 engine.gamepad.pause=Start
 engine.gamepad.undo=West
 engine.gamepad.hint=North
