@@ -313,6 +313,8 @@ function disposeTree(o: Object3D): void {
   o.traverse((ch) => {
     const m = ch as Mesh;
     if (m.geometry) m.geometry.dispose();
+    // Host API 1.70: a replaced instanced pool releases its instance buffer.
+    if (ch instanceof InstancedMesh) ch.dispose();
     const mat = (m as { material?: Material | Material[] }).material;
     if (mat) for (const x of Array.isArray(mat) ? mat : [mat]) {
       const s = x as MeshStandardMaterial;
