@@ -12,7 +12,7 @@
     "metadataSource": "starhermit.txt",
     "createdAt": "2026-09-01T07:01:00.787816+00:00",
     "coverArtSource": "manifest",
-    "coverArtUpdatedAt": "2026-12-16T18:03:53.614214+00:00",
+    "coverArtUpdatedAt": "2026-12-17T14:51:55.400667+00:00",
     "submittedByUserId": "2712e04e-461b-4d23-81ae-e40b429128a8",
     "submittedByUsername": "starhermit",
     "hosting": {
@@ -22,9 +22,9 @@
       "pinnedCommitSha": null,
       "deployedCommitSha": null,
       "deployError": null,
-      "deployedAt": "2026-12-16T18:03:53.602125+00:00",
+      "deployedAt": "2026-12-17T14:51:55.386354+00:00",
       "externalLaunchUrl": null,
-      "engineVersion": "1.62.0",
+      "engineVersion": "1.71.0",
       "deployWarning": null
     },
     "description": "Steer a hungry hollow around a miniature plaza, swallowing smaller objects and rivals to collect the most mass.",
@@ -36,10 +36,10 @@
     "links": [],
     "isDisabled": false
   },
-  "publishedAt": "2026-12-16T18:03:53.754Z",
-  "sourceCommit": "ee294fbf821972b18cddba1fc82e1fe5c15a2551",
-  "bytesReceived": 4109040,
-  "archiveSha256": "769eb819afd737ddbf55b02434b39364dd6066461f67de6a8292d002337e11c8",
+  "publishedAt": "2026-12-17T14:51:55.519Z",
+  "sourceCommit": "0b624265ab5c5f837b35cdc5f84b81ff96521c89",
+  "bytesReceived": 4108999,
+  "archiveSha256": "3381dd04d7e8223a93b54390b5dba5f8f03b09399d167f50694e2ade3d928693",
   "indexSha256": "73806f1dafd2c4ed4030b5ff214c5d0850dc631dad10542cec13778ff0e0f725",
   "result": {
     "staged": false,
@@ -48,10 +48,10 @@
     "clientPublished": true,
     "serverImageLoaded": false,
     "imageDigest": null,
-    "bytesReceived": 4109040,
+    "bytesReceived": 4108999,
     "mode": "replace",
     "filesRemoved": 0,
-    "engineVersion": "1.62.0",
+    "engineVersion": "1.71.0",
     "deployWarning": null
   },
   "liveVerification": {
